@@ -49,8 +49,12 @@ class Database:
         #        select set_config('app.user_id', %s, true)
         #    The `true` means "for this transaction only".
         # 4. `yield` the connection to the caller.
-        raise NotImplementedError("Write Database.tx first (block 1, piece 1).")
-        yield  # your code replaces these two lines
+        acting_as = user_id if isinstance(user_id, UUID) else UUID(user_id)
+        with self._pool.connection() as conn:
+            conn.execute(
+                "select set_config('app.user_id', %s, true)", (str(acting_as),)
+            )
+            yield conn
 
     def close(self) -> None:
         self._pool.close()
@@ -83,7 +87,8 @@ def _service_user() -> UUID:
     # Read the environment variable named by WORKSPACE_USER_ID_ENV and strip
     # the spaces. When it has a value, return it as a UUID. When it is empty
     # or not set, return DEV_USER_ID.
-    return DEV_USER_ID
+    configured = os.environ.get(WORKSPACE_USER_ID_ENV, "").strip()
+    return UUID(configured) if configured else DEV_USER_ID
 
 
 def set_resolver(resolver: Callable[[Path], Binding] | None) -> None:

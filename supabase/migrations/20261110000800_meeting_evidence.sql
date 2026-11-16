@@ -49,8 +49,21 @@ create index meeting_evidence_user_person_idx
 --    row-level security for this table.
 --
 -- The table `meeting_evidence` above is a full example of the same rules.
+create table meeting_candidates (
+    user_id uuid not null references auth.users(id) on delete cascade,
+    evidence_id text collate "C" not null,
+    person_id text collate "C" not null,
+    status text collate "C" not null,
+    match_reason text collate "C" not null,
+    updated_at text collate "C" not null,
+    primary key (user_id, evidence_id, person_id)
+);
+
+create index meeting_candidates_user_person_idx
+    on meeting_candidates (user_id, person_id);
 
 -- Row-level security on, with no policy: the public API keys see no rows.
 -- The backend connects as the table owner, so it is not affected.
 alter table meeting_evidence enable row level security;
 -- YOUR TURN (block 1, piece 2): the same line for meeting_candidates.
+alter table meeting_candidates enable row level security;
