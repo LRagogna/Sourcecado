@@ -29,6 +29,7 @@ import { WelcomePage } from "../routes/WelcomePage";
 import { OnboardingPage } from "../routes/OnboardingPage";
 import { hasSeenOnboarding, markOnboardingSeen, startOnboarding } from "../onboarding";
 import { OnboardingPrompt } from "./OnboardingPrompt";
+import { OnboardingTour } from "./OnboardingTour";
 import { CommandSearch } from "./CommandSearch";
 import { GlobalRail, type RailOperator } from "./GlobalRail";
 import { RailIcon } from "./RailIcon";
@@ -57,6 +58,7 @@ export function AppShell() {
   const [memoryReviewCount, setMemoryReviewCount] = useState(0);
   const [heldEffectCount, setHeldEffectCount] = useState(0);
   const [onboardingPrompt, setOnboardingPrompt] = useState(() => !hasSeenOnboarding());
+  const [touring, setTouring] = useState(false);
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
   const railTriggerRef = useRef<HTMLButtonElement>(null);
@@ -452,7 +454,7 @@ export function AppShell() {
   } else if (route.kind === "settings") {
     outlet = <SettingsPage />;
   } else if (route.kind === "welcome") {
-    outlet = <OnboardingPage onFinish={() => void handleNewChat()} />;
+    outlet = <OnboardingPage onStartTour={() => setTouring(true)} onSkip={() => void handleNewChat()} />;
   } else if (
     route.sessionId &&
     !route.personId &&
@@ -510,7 +512,17 @@ export function AppShell() {
         />
       )}
       <div className="shell-content">{outlet}</div>
-      {onboardingPrompt && route.kind !== "welcome" && (
+      {touring && (
+        <OnboardingTour
+          onExit={() => setTouring(false)}
+          onFinish={() => {
+            setTouring(false);
+            void handleNewChat();
+          }}
+          onRailNeeded={setRailOpen}
+        />
+      )}
+      {onboardingPrompt && !touring && route.kind !== "welcome" && (
         <OnboardingPrompt
           onStart={() => {
             setOnboardingPrompt(false);

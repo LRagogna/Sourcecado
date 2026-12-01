@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../src/App";
-import { markOnboardingSeen } from "../src/onboarding";
+import { markOnboardingSeen, TOUR_STEPS } from "../src/onboarding";
 import { livingBrief } from "./livingBrief";
 
 function deferred<T>() {
@@ -164,7 +164,7 @@ describe("App shell routing", () => {
       );
     });
 
-    it("opens the welcome screen from Take the tour, and Get started opens a new chat", async () => {
+    it("opens the welcome screen from Take the tour, and Skip for now opens a new chat", async () => {
       api.createSession.mockResolvedValue({ id: "after-tour", title: null, n_msgs: 0 });
       render(<App />);
 
@@ -174,9 +174,79 @@ describe("App shell routing", () => {
       expect(await screen.findByRole("heading", { level: 1, name: "Welcome to Sourcecado" })).toBeInTheDocument();
       expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+      fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
       await waitFor(() => expect(api.createSession).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(window.location.hash).toBe("#/chat/after-tour"));
+    });
+
+    it("walks the guided tour forward and back with Next and Back", async () => {
+      window.location.hash = "#/welcome";
+      render(<App />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Start the tour" }));
+
+      const tour = await screen.findByRole("dialog", { name: "This is your sidebar" });
+      expect(within(tour).getByText(`1 of ${TOUR_STEPS.length}`)).toBeInTheDocument();
+      expect(within(tour).getByRole("button", { name: "Back" })).toBeDisabled();
+
+      fireEvent.click(within(tour).getByRole("button", { name: "Next" }));
+      const chatStep = await screen.findByRole("dialog", { name: "Chat is where the work happens" });
+      expect(within(chatStep).getByText("Click New chat to open one.")).toBeInTheDocument();
+      // A click step has no Next button: the person clicks the highlighted control.
+      expect(within(chatStep).queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+
+      fireEvent.click(within(chatStep).getByRole("button", { name: "Back" }));
+      expect(await screen.findByRole("dialog", { name: "This is your sidebar" })).toBeInTheDocument();
+    });
+
+    it("moves on when the person clicks the highlighted sidebar link", async () => {
+      window.location.hash = "#/welcome";
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Start the tour" }));
+      await screen.findByRole("dialog", { name: "This is your sidebar" });
+
+      // Jump ahead to the Contacts step with Next/clicks.
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await screen.findByRole("dialog", { name: "Chat is where the work happens" });
+      api.createSession.mockResolvedValue({ id: "tour-chat", title: null, n_msgs: 0 });
+      const nav = screen.getByRole("navigation", { name: "Sourcecado" });
+      fireEvent.click(within(nav).getByRole("button", { name: "New chat" }));
+      await screen.findByRole("dialog", { name: "Tell me who you need" });
+      await waitFor(() => expect(window.location.hash).toBe("#/chat/tour-chat"));
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await screen.findByRole("dialog", { name: "Find anything fast" });
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      await screen.findByRole("dialog", { name: "Your people live in Contacts" });
+      fireEvent.click(within(nav).getByRole("link", { name: "Contacts" }));
+
+      const contacts = await screen.findByRole("dialog", { name: "Contacts" });
+      expect(within(contacts).getByText(/Open to In conversation to Done/)).toBeInTheDocument();
+      await waitFor(() => expect(window.location.hash).toBe("#/board"));
+
+      // Back returns to the page the earlier step was on.
+      fireEvent.click(within(contacts).getByRole("button", { name: "Back" }));
+      await screen.findByRole("dialog", { name: "Your people live in Contacts" });
+      await waitFor(() => expect(window.location.hash).toBe("#/chat/tour-chat"));
+    });
+
+    it("exits the tour with Escape or the close button", async () => {
+      window.location.hash = "#/welcome";
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Start the tour" }));
+      await screen.findByRole("dialog", { name: "This is your sidebar" });
+
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "This is your sidebar" })).not.toBeInTheDocument(),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Start the tour" }));
+      await screen.findByRole("dialog", { name: "This is your sidebar" });
+      fireEvent.click(screen.getByRole("button", { name: "Exit tour" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "This is your sidebar" })).not.toBeInTheDocument(),
+      );
     });
 
     it("shows the welcome screen without the prompt on a direct #/welcome visit", async () => {
