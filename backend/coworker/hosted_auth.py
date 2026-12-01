@@ -82,4 +82,18 @@ class HostedAuth:
         #    Answer "not_invited" in every other case, also for no email.
         #
         # Until you write it, nobody can sign in.
-        return "invalid"
+        if not token:
+            return "invalid"
+        try:
+            claims = jwt.decode(
+                token,
+                self._key_lookup(token),
+                algorithms=["ES256"],
+                audience="authenticated",
+                issuer=self.supabase_url + "/auth/v1",
+                options={"require": ["exp", "aud", "iss"]},
+            )
+        except Exception:
+            return "invalid"
+        email = str(claims.get("email") or "").strip().lower()
+        return "ok" if email and email in self.allowed_emails else "not_invited"
