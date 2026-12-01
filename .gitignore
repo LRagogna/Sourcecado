@@ -40,3 +40,6 @@ secrets.json
 # Local working files; committed design explorations live under docs/archive.
 /tmp/
 /scratchpad/
+
+# Personal context notes (hosted build setup); kept local, not committed
+/context/
