@@ -32,6 +32,37 @@ describe("SettingsPage", () => {
     api.setPersona.mockReset();
   });
 
+  it("puts the Tutorial first, and Start tutorial opens the welcome screen", async () => {
+    api.getSettings.mockResolvedValue({
+      persona: { id: "sourcing", name: "Sourcecado Sourcing Agent" },
+      model: "configured-model-id",
+      gmail: { connected: false, email: null },
+      apollo: { configured: false },
+    });
+    api.getConnectors.mockResolvedValue({ connectors: [] });
+    window.location.hash = "#/settings";
+
+    render(<SettingsPage />);
+
+    await screen.findByRole("region", { name: "Operator" });
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings[0]).toHaveTextContent("Tutorial");
+    const tutorial = screen.getByRole("region", { name: "Tutorial" });
+
+    fireEvent.click(within(tutorial).getByRole("button", { name: "Start tutorial" }));
+    expect(window.location.hash).toBe("#/welcome");
+  });
+
+  it("keeps the Tutorial available when settings fail to load", async () => {
+    api.getSettings.mockRejectedValue(new Error("down"));
+    api.getConnectors.mockRejectedValue(new Error("down"));
+
+    render(<SettingsPage />);
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Start tutorial" })).toBeInTheDocument();
+  });
+
   it("offers no folder access, shell, or command approval controls", async () => {
     api.getSettings.mockResolvedValue({
       persona: { id: "sourcing", name: "Sourcecado Sourcing Agent" },

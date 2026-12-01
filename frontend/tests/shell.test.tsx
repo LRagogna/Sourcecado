@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../src/App";
+import { markOnboardingSeen } from "../src/onboarding";
 import { livingBrief } from "./livingBrief";
 
 function deferred<T>() {
@@ -82,6 +83,8 @@ describe("App shell routing", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
     window.localStorage.clear();
+    // Most tests are not about onboarding; the first-visit prompt would take focus.
+    markOnboardingSeen();
     window.location.hash = "#/skills";
     api.getConnectors.mockResolvedValue({ connectors: [] });
     api.getCurrentRunTelemetry.mockResolvedValue({
@@ -123,6 +126,66 @@ describe("App shell routing", () => {
     api.setLastDestination.mockResolvedValue({ destination: "#/skills" });
     api.setPersonSequence.mockResolvedValue({
       person: { person_id: "person-1", sequence_state: "open" },
+    });
+  });
+
+  describe("onboarding", () => {
+    beforeEach(() => {
+      window.localStorage.clear();
+    });
+
+    it("asks a first-time user whether to take the tour", async () => {
+      render(<App />);
+
+      const prompt = await screen.findByRole("dialog", { name: "New to Sourcecado?" });
+      expect(within(prompt).getByRole("button", { name: "Take the tour" })).toHaveFocus();
+      expect(within(prompt).getByRole("button", { name: "Not now" })).toBeInTheDocument();
+    });
+
+    it("remembers Not now and does not ask again", async () => {
+      const first = render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+      expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument();
+      first.unmount();
+
+      render(<App />);
+      expect(await screen.findByRole("heading", { level: 1, name: "Skills" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument();
+    });
+
+    it("closes on Escape the same way as Not now", async () => {
+      render(<App />);
+      await screen.findByRole("dialog", { name: "New to Sourcecado?" });
+
+      fireEvent.keyDown(window, { key: "Escape" });
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument(),
+      );
+    });
+
+    it("opens the welcome screen from Take the tour, and Get started opens a new chat", async () => {
+      api.createSession.mockResolvedValue({ id: "after-tour", title: null, n_msgs: 0 });
+      render(<App />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Take the tour" }));
+
+      await waitFor(() => expect(window.location.hash).toBe("#/welcome"));
+      expect(await screen.findByRole("heading", { level: 1, name: "Welcome to Sourcecado" })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+      await waitFor(() => expect(api.createSession).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(window.location.hash).toBe("#/chat/after-tour"));
+    });
+
+    it("shows the welcome screen without the prompt on a direct #/welcome visit", async () => {
+      window.location.hash = "#/welcome";
+      render(<App />);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Welcome to Sourcecado" })).toBeInTheDocument();
+      expect(screen.getByText("Tutorial")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "New to Sourcecado?" })).not.toBeInTheDocument();
     });
   });
 

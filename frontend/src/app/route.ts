@@ -4,6 +4,7 @@ export type AppRoute =
   | { kind: "connections"; connectorId?: string }
   | { kind: "scheduled"; jobId?: number }
   | { kind: "settings" }
+  | { kind: "welcome" }
   | { kind: "skills" }
   | { kind: "memory" }
   | { kind: "quarantine" }
@@ -56,6 +57,7 @@ export function parseHash(hash: string): AppRoute {
     return { kind: "scheduled" };
   }
   if (hash === "#/settings") return { kind: "settings" };
+  if (hash === "#/welcome") return { kind: "welcome" };
   if (hash === "#/skills") return { kind: "skills" };
   if (hash === "#/memory") return { kind: "memory" };
   if (hash === "#/quarantine") return { kind: "quarantine" };

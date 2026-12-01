@@ -652,3 +652,113 @@
   color: var(--error);
   font-size: 13px;
 }
+
+/* Tutorial row at the top of Settings. Replays the onboarding flow. */
+.settings-card.settings-tutorial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.settings-tutorial p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.settings-tutorial button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .settings-card.settings-tutorial {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Tutorial screen. Builds on the .welcome-page styles in chat.css. */
+.onboarding-page .welcome-copy {
+  max-width: 32rem;
+}
+
+.welcome-copy > p.onboarding-note {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.welcome-actions button.is-secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* First-visit prompt. */
+.onboarding-prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(26 24 21 / 40%);
+}
+
+.onboarding-prompt {
+  width: min(100%, 26rem);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(26 24 21 / 18%);
+}
+
+.onboarding-prompt h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.onboarding-prompt p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.onboarding-prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.onboarding-prompt-actions button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.onboarding-prompt-actions button.is-secondary {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}

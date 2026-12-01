@@ -26,6 +26,9 @@ import { SkillsPage } from "../routes/SkillsPage";
 import { PreviewChannelBadge } from "../routes/UpdateChannel";
 import { UnavailableThreadPage } from "../routes/UnavailableThreadPage";
 import { WelcomePage } from "../routes/WelcomePage";
+import { OnboardingPage } from "../routes/OnboardingPage";
+import { hasSeenOnboarding, markOnboardingSeen, startOnboarding } from "../onboarding";
+import { OnboardingPrompt } from "./OnboardingPrompt";
 import { CommandSearch } from "./CommandSearch";
 import { GlobalRail, type RailOperator } from "./GlobalRail";
 import { RailIcon } from "./RailIcon";
@@ -53,6 +56,7 @@ export function AppShell() {
   const [scheduledApprovalCount, setScheduledApprovalCount] = useState(0);
   const [memoryReviewCount, setMemoryReviewCount] = useState(0);
   const [heldEffectCount, setHeldEffectCount] = useState(0);
+  const [onboardingPrompt, setOnboardingPrompt] = useState(() => !hasSeenOnboarding());
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
   const railTriggerRef = useRef<HTMLButtonElement>(null);
@@ -447,6 +451,8 @@ export function AppShell() {
     outlet = <ConnectionsPage connectorId={route.connectorId} />;
   } else if (route.kind === "settings") {
     outlet = <SettingsPage />;
+  } else if (route.kind === "welcome") {
+    outlet = <OnboardingPage onFinish={() => void handleNewChat()} />;
   } else if (
     route.sessionId &&
     !route.personId &&
@@ -504,6 +510,18 @@ export function AppShell() {
         />
       )}
       <div className="shell-content">{outlet}</div>
+      {onboardingPrompt && route.kind !== "welcome" && (
+        <OnboardingPrompt
+          onStart={() => {
+            setOnboardingPrompt(false);
+            startOnboarding();
+          }}
+          onDismiss={() => {
+            setOnboardingPrompt(false);
+            markOnboardingSeen();
+          }}
+        />
+      )}
       {bootError && (
         <div className="shell-alert" role="alert">
           <span>Couldn’t refresh conversations: {bootError}</span>

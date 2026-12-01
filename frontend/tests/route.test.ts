@@ -11,6 +11,10 @@ describe("app route parser", () => {
     });
   });
 
+  it("parses the tutorial destination", () => {
+    expect(parseHash("#/welcome")).toEqual({ kind: "welcome" });
+  });
+
   it("parses the saved-memory classification destination", () => {
     expect(parseHash("#/memory")).toEqual({ kind: "memory" });
   });

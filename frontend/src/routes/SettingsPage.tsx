@@ -12,6 +12,7 @@ import {
 import { connectorStatus } from "../connectorStatus";
 import { DiagnosticBundle } from "./DiagnosticBundle";
 import { ReleaseChannelSettings } from "./UpdateChannel";
+import { startOnboarding } from "../onboarding";
 
 type SettingsState =
   | { status: "loading" }
@@ -134,6 +135,15 @@ export function SettingsPage() {
   return (
     <main className="route-page settings-page">
       <h1>Settings</h1>
+      <section className="settings-card settings-tutorial" aria-labelledby="tutorial-heading">
+        <div>
+          <h2 id="tutorial-heading">Tutorial</h2>
+          <p>Go through the Sourcecado onboarding again.</p>
+        </div>
+        <button type="button" onClick={startOnboarding}>
+          Start tutorial
+        </button>
+      </section>
       {state.status === "loading" && <p role="status">Loading settings…</p>}
       {state.status === "failed" && (
         <section className="route-error" role="alert">
