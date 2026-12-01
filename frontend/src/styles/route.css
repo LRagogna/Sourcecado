@@ -851,7 +851,7 @@
   transform: rotate(45deg);
 }
 
-.tour-bubble[data-side="center"]::before { display: none; }
+.tour-bubble[data-side="free"]::before { display: none; }
 .tour-bubble[data-side="right"]::before {
   top: calc(var(--tour-arrow) - 7px);
   left: -7px;
@@ -928,6 +928,20 @@
   font-weight: 600;
 }
 
+.tour-card .tour-more {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour-progress[hidden], .tour-card p[hidden] { display: none; }
+
 .tour-progress {
   display: flex;
   flex-wrap: wrap;
@@ -962,6 +976,14 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.tour-actions button.tour-skip {
+  margin-right: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .tour-actions button.tour-back {

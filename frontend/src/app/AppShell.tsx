@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   SESSIONS_CHANGED,
@@ -29,6 +29,8 @@ import { WelcomePage } from "../routes/WelcomePage";
 import { OnboardingPage } from "../routes/OnboardingPage";
 import { hasSeenOnboarding, markOnboardingSeen, startOnboarding } from "../onboarding";
 import { OnboardingPrompt } from "./OnboardingPrompt";
+import { TourContext, useTour } from "../tour/TourContext";
+import { disableTourSandbox, enableTourSandbox } from "../tour/sandbox";
 import { OnboardingTour } from "./OnboardingTour";
 import { CommandSearch } from "./CommandSearch";
 import { GlobalRail, type RailOperator } from "./GlobalRail";
@@ -38,7 +40,7 @@ import { parseHash } from "./route";
 import { readShellCache, writeShellCache } from "./sessionCache";
 import { getSessionsForBoot } from "./sessionBootstrap";
 
-export function AppShell() {
+function ShellContent() {
   const [cachedListing] = useState(() => readShellCache());
   const cachedChatRestoreHash = cachedListing && isRestorableChatHash(window.location.hash)
     ? window.location.hash
@@ -58,7 +60,11 @@ export function AppShell() {
   const [memoryReviewCount, setMemoryReviewCount] = useState(0);
   const [heldEffectCount, setHeldEffectCount] = useState(0);
   const [onboardingPrompt, setOnboardingPrompt] = useState(() => !hasSeenOnboarding());
-  const [touring, setTouring] = useState(false);
+  const tour = useTour();
+  // The tour opens the sidebar drawer for steps that point into it.
+  useEffect(() => {
+    if (tour.touring) setRailOpen(tour.railWanted);
+  }, [tour.touring, tour.railWanted]);
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
   const railTriggerRef = useRef<HTMLButtonElement>(null);
@@ -454,7 +460,7 @@ export function AppShell() {
   } else if (route.kind === "settings") {
     outlet = <SettingsPage />;
   } else if (route.kind === "welcome") {
-    outlet = <OnboardingPage onStartTour={() => setTouring(true)} onSkip={() => void handleNewChat()} />;
+    outlet = <OnboardingPage onStartTour={tour.start} onSkip={() => void handleNewChat()} />;
   } else if (
     route.sessionId &&
     !route.personId &&
@@ -512,17 +518,7 @@ export function AppShell() {
         />
       )}
       <div className="shell-content">{outlet}</div>
-      {touring && (
-        <OnboardingTour
-          onExit={() => setTouring(false)}
-          onFinish={() => {
-            setTouring(false);
-            void handleNewChat();
-          }}
-          onRailNeeded={setRailOpen}
-        />
-      )}
-      {onboardingPrompt && !touring && route.kind !== "welcome" && (
+      {onboardingPrompt && !tour.touring && route.kind !== "welcome" && (
         <OnboardingPrompt
           onStart={() => {
             setOnboardingPrompt(false);
@@ -598,4 +594,57 @@ function restoreHash(listing: {
   return firstSession
     ? `#/chat/${encodeURIComponent(firstSession.session_id)}`
     : "";
+}
+
+/**
+ * The app frame. It also hosts the guided tour: starting the tour switches the
+ * app to the demo workspace (see tour/sandbox.ts), and ending it switches back.
+ * Bumping `epoch` remounts the shell, so every page reloads its data on each
+ * switch and nothing from the demo stays on screen.
+ */
+export function AppShell() {
+  const [epoch, setEpoch] = useState(0);
+  const [touring, setTouring] = useState(false);
+  const [railWanted, setRailWanted] = useState(false);
+
+  const start = useCallback(() => {
+    enableTourSandbox();
+    setTouring(true);
+    setEpoch((value) => value + 1);
+  }, []);
+
+  const end = useCallback(async (next: "home" | "new-chat") => {
+    setTouring(false);
+    setRailWanted(false);
+    disableTourSandbox();
+    let hash = "#/";
+    if (next === "new-chat") {
+      try {
+        const created = await createSession();
+        hash = `#/chat/${encodeURIComponent(created.id)}`;
+      } catch {
+        // The real workspace still opens; the person can start a chat there.
+      }
+    }
+    window.location.hash = hash;
+    setEpoch((value) => value + 1);
+  }, []);
+
+  // Never leave the demo workspace on if the app goes away mid-tour.
+  useEffect(() => () => disableTourSandbox(), []);
+
+  const controls = useMemo(() => ({ touring, start, railWanted }), [touring, start, railWanted]);
+
+  return (
+    <TourContext.Provider value={controls}>
+      <ShellContent key={epoch} />
+      {touring && (
+        <OnboardingTour
+          onExit={() => void end("home")}
+          onFinish={() => void end("new-chat")}
+          onRailNeeded={setRailWanted}
+        />
+      )}
+    </TourContext.Provider>
+  );
 }
